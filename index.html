@@ -1,0 +1,480 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#0b1018" />
+  <title>Steering Vision - Mobil Direksiyon (PeerJS)</title>
+  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+  <style>
+    :root {
+      --bg: #0b1018;
+      --panel: #131b29;
+      --panel-border: #24324a;
+      --text: #eef4ff;
+      --muted: #93a4bf;
+      --accent: #22d3ee;
+      --green: #34d399;
+      --amber: #fbbf24;
+      --red: #f87171;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Oxygen, sans-serif;
+      overflow-x: hidden;
+    }
+
+    .app {
+      display: flex;
+      flex-direction: column;
+      min-height: 100dvh;
+      padding: max(10px, env(safe-area-inset-top)) 12px max(12px, env(safe-area-inset-bottom)) 12px;
+      gap: 10px;
+    }
+
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .title {
+      font-size: 1rem;
+      font-weight: 800;
+      letter-spacing: 0.02em;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .room-pill {
+      font-size: 0.74rem;
+      font-weight: 800;
+      padding: 4px 9px;
+      border-radius: 999px;
+      background: rgba(34, 211, 238, 0.14);
+      border: 1px solid rgba(34, 211, 238, 0.45);
+      color: var(--accent);
+      cursor: pointer;
+    }
+
+    .badges {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .badge {
+      font-size: 0.78rem;
+      font-weight: 700;
+      padding: 5px 10px;
+      border-radius: 999px;
+      background: var(--panel);
+      border: 1px solid var(--panel-border);
+      color: var(--muted);
+    }
+
+    .badge.ok {
+      color: var(--green);
+      border-color: rgba(52, 211, 153, 0.45);
+      background: rgba(52, 211, 153, 0.12);
+    }
+
+    .badge.warn {
+      color: var(--amber);
+      border-color: rgba(251, 191, 36, 0.45);
+      background: rgba(251, 191, 36, 0.12);
+    }
+
+    .badge.err {
+      color: var(--red);
+      border-color: rgba(248, 113, 113, 0.45);
+      background: rgba(248, 113, 113, 0.12);
+    }
+
+    .alert-card {
+      display: none;
+      background: rgba(248, 113, 113, 0.14);
+      border: 1px solid rgba(248, 113, 113, 0.55);
+      border-radius: 16px;
+      padding: 14px 16px;
+      gap: 12px;
+      flex-direction: column;
+    }
+
+    .alert-card.visible {
+      display: flex;
+    }
+
+    .alert-card.room-mode {
+      background: rgba(34, 211, 238, 0.10);
+      border-color: rgba(34, 211, 238, 0.50);
+    }
+
+    .alert-title {
+      font-size: 0.98rem;
+      font-weight: 800;
+      color: #fecaca;
+      line-height: 1.35;
+    }
+
+    .alert-card.room-mode .alert-title {
+      color: #e0f7ff;
+    }
+
+    .room-row {
+      display: flex;
+      gap: 10px;
+      align-items: stretch;
+    }
+
+    .room-input {
+      flex: 1;
+      min-width: 0;
+      min-height: 58px;
+      background: #080d16;
+      border: 2px solid var(--accent);
+      border-radius: 14px;
+      color: var(--text);
+      padding: 10px 14px;
+      font-size: 1.65rem;
+      font-weight: 800;
+      letter-spacing: 0.32em;
+      text-align: center;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .room-input::placeholder {
+      letter-spacing: 0.08em;
+      font-size: 1rem;
+      color: var(--muted);
+    }
+
+    .room-connect-btn {
+      min-width: 112px;
+      min-height: 58px;
+      padding: 12px 18px;
+      font-size: 1.08rem;
+    }
+
+    .main-grid {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      flex: 1;
+    }
+
+    .camera-card {
+      position: relative;
+      background: #05080d;
+      border: 1px solid var(--panel-border);
+      border-radius: 14px;
+      overflow: hidden;
+      aspect-ratio: 4 / 3;
+      width: 100%;
+      max-height: 46dvh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: box-shadow 140ms ease;
+    }
+
+    .camera-card.flash-crash {
+      box-shadow: inset 0 0 0 5px var(--red), 0 0 22px rgba(248, 113, 113, 0.6);
+    }
+
+    .camera-card.flash-record {
+      box-shadow: inset 0 0 0 5px var(--amber), 0 0 22px rgba(251, 191, 36, 0.6);
+    }
+
+    video {
+      display: none;
+    }
+
+    canvas {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+
+    .camera-banner {
+      position: absolute;
+      left: 10px;
+      right: 10px;
+      top: 10px;
+      padding: 7px 12px;
+      border-radius: 10px;
+      background: rgba(8, 13, 22, 0.78);
+      backdrop-filter: blur(4px);
+      font-size: 0.85rem;
+      font-weight: 700;
+      text-align: center;
+      color: var(--amber);
+      pointer-events: none;
+    }
+
+    .camera-banner.ready {
+      color: var(--green);
+    }
+
+    .controls-col {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      flex: 1;
+      justify-content: space-between;
+    }
+
+    .telemetry-card {
+      background: var(--panel);
+      border: 1px solid var(--panel-border);
+      border-radius: 14px;
+      padding: 12px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .metric-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      font-size: 0.92rem;
+      font-weight: 700;
+    }
+
+    .metric-val {
+      font-variant-numeric: tabular-nums;
+      font-size: 1.05rem;
+      color: var(--accent);
+    }
+
+    .metric-val.green {
+      color: var(--green);
+    }
+
+    .bar-track {
+      position: relative;
+      width: 100%;
+      height: 12px;
+      border-radius: 999px;
+      background: #1f2a3d;
+      overflow: hidden;
+    }
+
+    .bar-center-mark {
+      position: absolute;
+      left: 50%;
+      top: 0;
+      bottom: 0;
+      width: 2px;
+      background: rgba(255, 255, 255, 0.35);
+      transform: translateX(-50%);
+    }
+
+    .bar-fill {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      border-radius: 999px;
+      background: var(--accent);
+      transition: width 30ms linear, left 30ms linear;
+    }
+
+    .bar-fill.throttle {
+      left: 0;
+      background: linear-gradient(90deg, #f59e0b, #34d399);
+    }
+
+    .subinfo {
+      font-size: 0.78rem;
+      color: var(--muted);
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .actions {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 10px;
+    }
+
+    button {
+      appearance: none;
+      border: none;
+      border-radius: 14px;
+      padding: 14px 16px;
+      font-size: 1rem;
+      font-weight: 800;
+      cursor: pointer;
+      color: #06101a;
+      touch-action: manipulation;
+      transition: transform 80ms ease, opacity 120ms ease;
+    }
+
+    button:active {
+      transform: scale(0.98);
+    }
+
+    button:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .btn-calibrate {
+      background: linear-gradient(135deg, #fbbf24, #f59e0b);
+      min-height: 56px;
+      font-size: 1.06rem;
+    }
+
+    .btn-row {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 8px;
+    }
+
+    .btn-camera {
+      background: linear-gradient(135deg, #38bdf8, #22d3ee);
+    }
+
+    .btn-camera.running {
+      background: linear-gradient(135deg, #f87171, #ef4444);
+      color: #ffffff;
+    }
+
+    .btn-secondary {
+      background: var(--panel);
+      color: var(--text);
+      border: 1px solid var(--panel-border);
+      padding: 12px 14px;
+      font-size: 0.9rem;
+    }
+
+    .hint {
+      font-size: 0.76rem;
+      color: var(--muted);
+      text-align: center;
+      line-height: 1.35;
+    }
+
+    @media (orientation: landscape) and (min-width: 560px) {
+      .app {
+        height: 100dvh;
+        overflow: hidden;
+      }
+
+      .main-grid {
+        flex-direction: row;
+        align-items: stretch;
+        min-height: 0;
+      }
+
+      .camera-card {
+        flex: 1.15;
+        aspect-ratio: auto;
+        max-height: none;
+        height: 100%;
+      }
+
+      .controls-col {
+        flex: 0.95;
+        min-width: 260px;
+        overflow-y: auto;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+      <div class="title">
+        <span>Steering Vision</span>
+        <span id="roomPill" class="room-pill" title="Oda kodunu değiştir">ODA: ----</span>
+      </div>
+      <div class="badges">
+        <span id="peerBadge" class="badge err">Bağlantı Yok</span>
+        <span id="wakeBadge" class="badge">Ekran Kilidi: Kapalı</span>
+      </div>
+    </header>
+
+    <section id="alertCard" class="alert-card">
+      <div id="alertTitle" class="alert-title"></div>
+      <div id="roomRow" class="room-row" style="display: none;">
+        <input id="roomInput" class="room-input" type="tel" inputmode="numeric" pattern="[0-9]*" maxlength="4" placeholder="4 Haneli Oda Kodu" autocomplete="off" />
+        <button id="roomConnectBtn" class="btn-camera room-connect-btn">Bağlan</button>
+      </div>
+      <button id="retryBtn" class="btn-secondary" style="display: none;">Tekrar Dene</button>
+    </section>
+
+    <main class="main-grid">
+      <section id="cameraCard" class="camera-card">
+        <video id="cameraVideo" playsinline autoplay muted></video>
+        <canvas id="overlayCanvas"></canvas>
+        <div id="cameraBanner" class="camera-banner">Kamerayı başlatıp iki elinizi gösterin</div>
+      </section>
+
+      <section class="controls-col">
+        <div class="telemetry-card">
+          <div>
+            <div class="metric-row">
+              <span>Direksiyon</span>
+              <span id="steerValue" class="metric-val">+0.00</span>
+            </div>
+            <div class="bar-track" style="margin-top: 6px;">
+              <div class="bar-center-mark"></div>
+              <div id="steerBar" class="bar-fill" style="left: 50%; width: 0%;"></div>
+            </div>
+          </div>
+
+          <div>
+            <div class="metric-row">
+              <span>Gaz / Fren</span>
+              <span id="throttleValue" class="metric-val green">0.00</span>
+            </div>
+            <div class="bar-track" style="margin-top: 6px;">
+              <div id="throttleBar" class="bar-fill throttle" style="width: 0%;"></div>
+            </div>
+          </div>
+
+          <div class="subinfo">
+            <span id="distInfo">Mesafe: -- / Ref: --</span>
+            <span id="fpsInfo">FPS: --</span>
+          </div>
+        </div>
+
+        <div class="actions">
+          <button id="calibrateBtn" class="btn-calibrate" disabled>Kalibre Et (3 sn)</button>
+          <div class="btn-row">
+            <button id="cameraBtn" class="btn-camera">Kamerayı Başlat</button>
+            <button id="flipCamBtn" class="btn-secondary" title="Ön / Arka Kamera Değiştir">Kamera Çevir</button>
+          </div>
+        </div>
+
+        <div class="hint">
+          İki elini çevirerek şerit değiştir • Yaklaştır = Gaz • Uzaklaştır = Fren<br />
+          Görüntü telefonunuzda yerel işlenir; WebRTC P2P ile yalnızca direksiyon/gaz verisi gider.
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script type="module" src="./app.js"></script>
+</body>
+</html>
